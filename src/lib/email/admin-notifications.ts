@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminEmail = {
   deliveryKey: string;
-  kind: "verification_request" | "signup_digest" | "verification_reminder";
+  kind: "verification_request" | "new_signup" | "signup_digest" | "verification_reminder";
   subject: string;
   heading: string;
   body: string;
@@ -113,6 +113,16 @@ export async function sendAdminEmail(message: AdminEmail): Promise<boolean> {
     console.warn("Admin e-posta bildirimi gönderilemedi.");
     return false;
   }
+}
+
+export async function notifyNewSignup(userId: string): Promise<void> {
+  await sendAdminEmail({
+    deliveryKey: `new-signup-${userId}`,
+    kind: "new_signup",
+    subject: "Yeni üye kaydı | Hekim Pusula",
+    heading: "Yeni üye kaydı",
+    body: "Hekim Pusula’da yeni bir hesap oluşturuldu. Bu bildirim üyelik kaydı sırasında gönderilir.",
+  });
 }
 
 export async function notifyNewVerificationRequest(requestId: string): Promise<void> {

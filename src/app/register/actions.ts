@@ -1,6 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { notifyNewSignup } from "@/lib/email/admin-notifications";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { registerSchema } from "@/lib/validations/auth";
@@ -31,8 +33,15 @@ export async function register(formData: FormData) {
   const origin = await getOrigin();
   const supabase = await createClient();
   const confirmUrl = `${origin}/auth/confirm?next=${encodeURIComponent(next)}`;
-  const { error } = await supabase.auth.signUp({ email, password: parsed.data.password, options: { emailRedirectTo: confirmUrl } });
+  const signupStartedAt = Date.now();
+  const { data, error } = await supabase.auth.signUp({ email, password: parsed.data.password, options: { emailRedirectTo: confirmUrl } });
   if (error) redirect(`/register?next=${encodeURIComponent(next)}&error=${encodeURIComponent(getFriendlyAuthError(error.message))}`);
+  const user = data.user;
+  // Duplicate signups can return an obfuscated user or an older unconfirmed account.
+  if (user?.identities?.length && Date.parse(user.created_at) >= signupStartedAt) {
+    after(() => notifyNewSignup(user.id));
+  }
+
   redirect(`/register?checkEmail=1&email=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}`);
 }
 
