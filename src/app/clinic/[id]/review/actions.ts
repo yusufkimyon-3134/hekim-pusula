@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { notifyNewReview } from "@/lib/email/admin-notifications";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ReviewRepository } from "@/lib/repositories/review-repository";
@@ -38,16 +40,14 @@ export async function submitReview(formData: FormData) {
 
   const reviewRepository = new ReviewRepository(supabase);
 
-  let errorMessage: string | null = null;
+  let reviewId: string;
   try {
-    await reviewRepository.create(parsed.data);
+    reviewId = await reviewRepository.create(parsed.data);
   } catch (e) {
-    errorMessage = e instanceof Error ? e.message : "Bilinmeyen hata";
-  }
-
-  if (errorMessage) {
+    const errorMessage = e instanceof Error ? e.message : "Bilinmeyen hata";
     redirect(`/clinic/${clinicId}/review?error=${encodeURIComponent(errorMessage)}`);
   }
 
+  after(() => notifyNewReview(reviewId, clinicId));
   redirect(`/clinic/${clinicId}?shared=created`);
 }

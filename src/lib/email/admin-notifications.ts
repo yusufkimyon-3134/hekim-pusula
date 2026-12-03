@@ -4,9 +4,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminEmail = {
   deliveryKey: string;
-  kind: "verification_request" | "new_signup" | "signup_digest" | "verification_reminder";
+  kind: "verification_request" | "new_signup" | "new_review" | "signup_digest" | "verification_reminder";
   subject: string;
   heading: string;
+  link?: { path: string; label: string };
   body: string;
 };
 
@@ -71,7 +72,8 @@ export async function sendAdminEmail(message: AdminEmail): Promise<boolean> {
       return false;
     }
 
-    const adminUrl = `${getAppUrl()}/admin`;
+    const link = message.link ?? { path: "/admin", label: "Güvenli yönetim ekranını aç" };
+    const url = `${getAppUrl()}${link.path}`;
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -83,8 +85,8 @@ export async function sendAdminEmail(message: AdminEmail): Promise<boolean> {
         from: emailFrom,
         to: recipients,
         subject: message.subject,
-        text: `${message.body}\n\nYönetim ekranını aç: ${adminUrl}\n\nBu e-postada doğrulama belgesi veya kişisel bilgi bulunmaz.`,
-        html: `<h2>${message.heading}</h2><p>${message.body}</p><p><a href="${adminUrl}">Güvenli yönetim ekranını aç</a></p><p>Bu e-postada doğrulama belgesi veya kişisel bilgi bulunmaz.</p>`,
+        text: `${message.body}\n\n${link.label}: ${url}\n\nBu e-postada doğrulama belgesi veya kişisel bilgi bulunmaz.`,
+        html: `<h2>${message.heading}</h2><p>${message.body}</p><p><a href="${url}">${link.label}</a></p><p>Bu e-postada doğrulama belgesi veya kişisel bilgi bulunmaz.</p>`,
       }),
     });
 
@@ -113,6 +115,17 @@ export async function sendAdminEmail(message: AdminEmail): Promise<boolean> {
     console.warn("Admin e-posta bildirimi gönderilemedi.");
     return false;
   }
+}
+
+export async function notifyNewReview(reviewId: string, clinicId: string): Promise<void> {
+  await sendAdminEmail({
+    deliveryKey: `new-review-${reviewId}`,
+    kind: "new_review",
+    subject: "Yeni yorum | Hekim Pusula",
+    heading: "Yeni klinik değerlendirmesi",
+    body: "Hekim Pusula’da yeni bir klinik değerlendirmesi gönderildi.",
+    link: { path: `/clinic/${encodeURIComponent(clinicId)}`, label: "Klinik sayfasını aç" },
+  });
 }
 
 export async function notifyNewSignup(userId: string): Promise<void> {
